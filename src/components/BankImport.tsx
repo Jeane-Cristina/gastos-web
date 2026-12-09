@@ -1,12 +1,19 @@
 import { useState } from "react";
 import Papa from "papaparse";
-import { Upload, FileText, X, Download } from "lucide-react";
+import { Upload, FileText, X, Download, Sparkles } from "lucide-react";
 import "./BankImport.css";
 import { CategoryInput } from "./CategoryInput";
 import { useAllCategories } from "../hooks/useAllCategories";
 import { formatBRL } from "../utils/formatBRL";
 import { parseMoney } from "../utils/parseMoney";
 import { cleanImportDescription, parseImportDate, buildSampleCsv } from "../utils/importHelpers";
+import {
+  applySuggestion,
+  buildFeedback,
+  suggestionLabel,
+  type CategorySuggestion,
+  type RowSuggestion,
+} from "../utils/categorySuggestions";
 
 interface ParsedRow {
   description: string;
@@ -17,6 +24,8 @@ interface ParsedRow {
   paid?: boolean;
   possibleDuplicate?: boolean;
   include?: boolean;
+  /** sugestão de categoria (histórico ou IA), guardada para mostrar e para o feedback */
+  suggestion?: RowSuggestion;
 }
 
 interface Props {
@@ -73,6 +82,7 @@ export function BankImport({ onImportSuccess }: Props) {
   const [rows, setRows] = useState<ParsedRow[]>([]);
   const [fileName, setFileName] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [isSuggesting, setIsSuggesting] = useState(false);
 
   function downloadSample() {
     const blob = new Blob([buildSampleCsv()], { type: "text/csv;charset=utf-8" });
@@ -128,14 +138,23 @@ export function BankImport({ onImportSuccess }: Props) {
 
         // Só pede sugestão de categoria para linhas que não vieram com categoria no arquivo.
         const descriptionsNeedingSuggestion = parsed.filter((p) => !p.category).map((p) => p.description);
-        let suggestions: { description: string; suggestedCategory: string | null }[] = [];
+        let suggestions: CategorySuggestion[] = [];
         if (descriptionsNeedingSuggestion.length > 0) {
-          const suggestRes = await fetch(`${import.meta.env.VITE_API_URL}/expenses/suggest-categories`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ descriptions: descriptionsNeedingSuggestion }),
-          });
-          suggestions = await suggestRes.json();
+          // Com a IA, a sugestão pode levar alguns segundos: avisa na tela.
+          setIsSuggesting(true);
+          try {
+            const suggestRes = await fetch(`${import.meta.env.VITE_API_URL}/expenses/suggest-categories`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+              body: JSON.stringify({ descriptions: descriptionsNeedingSuggestion }),
+            });
+            // Se a sugestão falhar, a importação segue sem ela (categorias em branco).
+            if (suggestRes.ok) suggestions = await suggestRes.json();
+          } catch (err) {
+            console.warn("Não foi possível sugerir categorias.", err);
+          } finally {
+            setIsSuggesting(false);
+          }
         }
 
         // Checagem de duplicatas
@@ -156,9 +175,14 @@ export function BankImport({ onImportSuccess }: Props) {
               Math.abs(e.amount - p.amount) < 0.01 &&
               new Date(e.date).toDateString() === new Date(p.date).toDateString()
           );
+          // Categoria que veio no arquivo vale mais que qualquer sugestão.
+          const { category, suggestion } = p.category
+            ? { category: p.category, suggestion: undefined }
+            : applySuggestion(p.description, suggestions);
           return {
             ...p,
-            category: p.category || suggestions.find((s) => s.description === p.description)?.suggestedCategory || "",
+            category,
+            suggestion,
             possibleDuplicate: isDuplicate,
             include: !isDuplicate,
           };
@@ -246,6 +270,17 @@ export function BankImport({ onImportSuccess }: Props) {
       return;
     }
 
+    // Sugerido x escolhido: mede se as sugestões estão ajudando.
+    // Melhor esforço: não espera a resposta nem avisa se falhar.
+    const feedback = buildFeedback(toImport);
+    if (feedback.length > 0) {
+      fetch(`${import.meta.env.VITE_API_URL}/ia/categorizacao/feedback`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ items: feedback }),
+      }).catch(() => {});
+    }
+
     setRows([]);
     setFileName(null);
     onImportSuccess();
@@ -268,7 +303,8 @@ export function BankImport({ onImportSuccess }: Props) {
           </li>
           <li>
             <strong>Opcionais:</strong> <code>Data</code>, <code>Categoria</code>, <code>Pago por</code> e <code>Status</code>.
-            Sem data, usamos hoje; sem categoria, sugerimos uma pelo seu histórico.
+            Sem data, usamos hoje; sem categoria, sugerimos uma pelo seu histórico ou, se você ativou a IA no chat,
+            pela IA (marcada com <Sparkles size={12} /> IA). Sugestões com pouca certeza aparecem como botão para você confirmar.
           </li>
           <li>
             <strong>Valores e datas:</strong> <code>152,40</code> ou <code>152.40</code>; datas <code>dd/mm/aaaa</code> ou <code>aaaa-mm-dd</code>.
@@ -310,6 +346,12 @@ export function BankImport({ onImportSuccess }: Props) {
           </div>
         )}
       </div>
+
+      {isSuggesting && (
+        <p className="bank-import__suggesting">
+          <Sparkles size={16} /> Sugerindo categorias para os gastos novos…
+        </p>
+      )}
 
       {rows.length > 0 && (
         <div className="bank-import__table-wrapper">
@@ -362,6 +404,22 @@ export function BankImport({ onImportSuccess }: Props) {
                       onChange={(category) => updateCategory(i, category)}
                       categories={knownCategories}
                     />
+                    {row.suggestion && row.category !== row.suggestion.category && (
+                      <button
+                        type="button"
+                        className="bank-import__suggestion"
+                        onClick={() => updateCategory(i, row.suggestion!.category)}
+                        title={`Sugerida ${suggestionLabel(row.suggestion)}. Clique para usar.`}
+                      >
+                        Usar “{row.suggestion.category}”
+                        <span className="bank-import__suggestion-source">{suggestionLabel(row.suggestion)}</span>
+                      </button>
+                    )}
+                    {row.suggestion?.source === "ia" && row.category === row.suggestion.category && (
+                      <span className="bank-import__ai-tag" title={`Sugerida ${suggestionLabel(row.suggestion)}`}>
+                        <Sparkles size={12} /> IA
+                      </span>
+                    )}
                   </td>
                   <td>
                     <input

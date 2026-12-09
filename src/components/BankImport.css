@@ -262,3 +262,41 @@
 .bank-import__sample:hover {
   background: var(--accent-soft);
 }
+
+.bank-import__suggesting {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--accent);
+}
+
+.bank-import__suggestion {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-top: var(--space-xs);
+  padding: 2px 6px;
+  border: 1px dashed var(--accent);
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: 0.75rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bank-import__suggestion-source {
+  font-size: 0.65rem;
+  color: var(--ink-soft);
+}
+
+.bank-import__ai-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 2px;
+  font-size: 0.65rem;
+  color: var(--accent);
+}

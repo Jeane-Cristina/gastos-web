@@ -138,21 +138,20 @@ export function ChatBox() {
       {consentimento === "pendente" && (
         <div className="chat-box__consent">
           <h3>Antes de usar a IA</h3>
-          <p>Para responder, o chat envia ao Google (API Gemini):</p>
+          <p>A IA é usada no chat e na sugestão de categoria ao importar o extrato. Ela envia ao Google (API Gemini):</p>
           <ul>
-            <li>a sua pergunta;</li>
-            <li>os totais gastos nos últimos 3 meses e por categoria;</li>
-            <li>a sua renda e a sua meta de economia, se cadastradas.</li>
+            <li>no chat: a sua pergunta, os totais gastos nos últimos 3 meses e por categoria, e a sua renda e meta de economia, se cadastradas;</li>
+            <li>na importação: a descrição dos gastos que o seu histórico não reconheceu (sem valor e sem data), os nomes das suas categorias e alguns gastos antigos como exemplo.</li>
           </ul>
           <p>
-            CPF, e-mail e telefone escritos na pergunta são escondidos antes do envio. Nome, senha,
-            dados bancários e a lista detalhada de gastos nunca são enviados. No plano gratuito, o
+            CPF, e-mail e telefone escritos no texto são escondidos antes do envio. Nome, senha,
+            dados bancários, valores e datas dos gastos nunca são enviados. No plano gratuito, o
             Google pode usar o conteúdo enviado para melhorar os produtos dele.
           </p>
           <p>
-            Não guardamos o texto das perguntas nem das respostas. Os registros de uso (data, tokens
-            e tempo de resposta) são apagados depois de 90 dias. Você pode desligar a IA quando
-            quiser.
+            Não guardamos o texto das perguntas nem das respostas. Guardamos os registros de uso (data,
+            tokens e tempo de resposta) e, ao importar, a categoria sugerida e a escolhida; tudo é apagado
+            depois de 90 dias. Você pode desligar a IA quando quiser.
           </p>
           {avisoTermo && <p className="chat-box__consent-alert">{avisoTermo}</p>}
           <button className="chat-box__send chat-box__consent-accept" onClick={aceitarTermo}>
