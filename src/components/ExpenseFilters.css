@@ -39,3 +39,20 @@
 .filters button:hover {
     background: var(--accent-soft);
 }
+
+.filters__date {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    font-size: 0.8rem;
+    color: var(--ink-soft);
+}
+
+.filters__date input {
+    font-size: 0.85rem;
+}
+
+.filters__error {
+    font-size: 0.75rem;
+    color: var(--bad);
+}

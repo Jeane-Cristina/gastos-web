@@ -22,6 +22,21 @@ export interface ExpenseFilters {
   week?: number;
   paidBy?: string;
   paid?: boolean;
+  from?: string;
+  to?: string;
+}
+
+export function filtersToParams(filters: ExpenseFilters): URLSearchParams {
+  const params = new URLSearchParams();
+  if (filters.month) params.append("month", String(filters.month));
+  if (filters.year) params.append("year", String(filters.year));
+  if (filters.category) params.append("category", filters.category);
+  if (filters.week) params.append("week", String(filters.week));
+  if (filters.paidBy) params.append("paidBy", filters.paidBy);
+  if (filters.paid !== undefined) params.append("paid", String(filters.paid));
+  if (filters.from) params.append("from", filters.from);
+  if (filters.to) params.append("to", filters.to);
+  return params;
 }
 
 function authHeaders(): HeadersInit {
@@ -70,13 +85,7 @@ export interface PagedResult<T> {
 }
 
 export async function getExpenses(filters: ExpenseFilters = {}, page: number = 1, pageSize: number = 20): Promise<PagedResult<Expense>> {
-  const params = new URLSearchParams();
-  if (filters.month) params.append("month", String(filters.month));
-  if (filters.year) params.append("year", String(filters.year));
-  if (filters.category) params.append("category", filters.category);
-  if (filters.week) params.append("week", String(filters.week));
-  if (filters.paidBy) params.append("paidBy", filters.paidBy);
-  if (filters.paid !== undefined) params.append("paid", String(filters.paid));
+  const params = filtersToParams(filters);
   params.append("page", String(page));
   params.append("pageSize", String(pageSize));
 
@@ -98,13 +107,7 @@ export async function createExpense(expense: Expense): Promise<Expense> {
 }
 
 export async function getSummary(filters: ExpenseFilters = {}): Promise<{ category: string; total: number }[]> {
-  const params = new URLSearchParams();
-  if (filters.month) params.append("month", String(filters.month));
-  if (filters.year) params.append("year", String(filters.year));
-  if (filters.category) params.append("category", filters.category);
-  if (filters.week) params.append("week", String(filters.week));
-  if (filters.paidBy) params.append("paidBy", filters.paidBy);
-  if (filters.paid !== undefined) params.append("paid", String(filters.paid));
+  const params = filtersToParams(filters);
 
   const url = `${BASE_URL}/summary?${params.toString()}`;
   const res = await fetch(url, { headers: authHeaders() });

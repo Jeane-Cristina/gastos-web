@@ -15,7 +15,7 @@ export function useSummary(filters: ExpenseFilters, refreshKey: number) {
     getSummary(filters)
       .then(setSummary)
       .finally(() => setLoading(false));
-  }, [filters.month, filters.year, filters.category, filters.week, refreshKey]);
+  }, [filters.month, filters.year, filters.category, filters.week, filters.paidBy, filters.paid, filters.from, filters.to, refreshKey]);
 
   return { summary, loading };
 }

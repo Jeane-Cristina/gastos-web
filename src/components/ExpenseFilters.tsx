@@ -1,4 +1,5 @@
 import type { ExpenseFilters } from "../services/expenseApi";
+import { withPeriod, withMonthOrWeek, hasActiveFilters } from "../utils/expenseFilters";
 import "./ExpenseFilters.css";
 
 interface Props {
@@ -14,11 +15,35 @@ const MONTHS = [
 ];
 
 export function ExpenseFiltersBar({ filters, onChange, availableCategories, availablePayers }: Props) {
+    const periodInvalid = Boolean(filters.from && filters.to && filters.from > filters.to);
+
     return (
         <div className="filters">
+            <label className="filters__date">
+                De
+                <input
+                    type="date"
+                    value={filters.from ?? ""}
+                    max={filters.to || undefined}
+                    onChange={(e) => onChange(withPeriod(filters, e.target.value || undefined, filters.to))}
+                    aria-label="Data inicial do período"
+                />
+            </label>
+            <label className="filters__date">
+                Até
+                <input
+                    type="date"
+                    value={filters.to ?? ""}
+                    min={filters.from || undefined}
+                    onChange={(e) => onChange(withPeriod(filters, filters.from, e.target.value || undefined))}
+                    aria-label="Data final do período"
+                />
+            </label>
+            {periodInvalid && <span className="filters__error">A data inicial é depois da final.</span>}
+
             <select
                 value={filters.month ?? ""}
-                onChange={(e) => onChange({ ...filters, month: e.target.value ? Number(e.target.value) : undefined })}
+                onChange={(e) => onChange(withMonthOrWeek(filters, { month: e.target.value ? Number(e.target.value) : undefined }))}
             >
                 <option value="">Todos os meses</option>
                 {MONTHS.map((name, index) => (
@@ -38,7 +63,7 @@ export function ExpenseFiltersBar({ filters, onChange, availableCategories, avai
 
             <select
                 value={filters.week ?? ""}
-                onChange={(e) => onChange({ ...filters, week: e.target.value ? Number(e.target.value) : undefined })}
+                onChange={(e) => onChange(withMonthOrWeek(filters, { week: e.target.value ? Number(e.target.value) : undefined }))}
                 >
                 <option value="">Todas as semanas</option>
                 <option value="1">Semana 1 (dias 1-7)</option>
@@ -66,7 +91,7 @@ export function ExpenseFiltersBar({ filters, onChange, availableCategories, avai
                 <option value="false">Não pago</option>
             </select>
 
-            {(filters.month || filters.category || filters.paidBy || filters.paid !== undefined) && (
+            {hasActiveFilters(filters) && (
                 <button type="button" onClick={() => onChange({})}>Limpar filtros</button>
             )}
         </div>

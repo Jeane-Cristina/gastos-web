@@ -43,11 +43,11 @@ export function useExpenses(filters: ExpenseFilters, isAuthenticated: boolean) {
     if (isAuthenticated) {
       load();
     }
-  }, [filters.month, filters.year, filters.category, filters.week, filters.paidBy, filters.paid, page, isAuthenticated]);
+  }, [filters.month, filters.year, filters.category, filters.week, filters.paidBy, filters.paid, filters.from, filters.to, page, isAuthenticated]);
 
   useEffect(() => {
     setPage(1);
-  }, [filters.month, filters.year, filters.category, filters.week, filters.paidBy, filters.paid]);
+  }, [filters.month, filters.year, filters.category, filters.week, filters.paidBy, filters.paid, filters.from, filters.to]);
 
   return { expenses, loading, error, add, edit, remove, reload: load, totalCount, page, setPage, pageSize };
 }

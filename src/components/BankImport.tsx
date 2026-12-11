@@ -14,6 +14,12 @@ import {
   type CategorySuggestion,
   type RowSuggestion,
 } from "../utils/categorySuggestions";
+import {
+  markDuplicates,
+  summarizeImport,
+  type ExistingExpense,
+  type IgnoredLine,
+} from "../utils/importReconciliation";
 
 interface ParsedRow {
   description: string;
@@ -83,6 +89,7 @@ export function BankImport({ onImportSuccess }: Props) {
   const [fileName, setFileName] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isSuggesting, setIsSuggesting] = useState(false);
+  const [ignoredLines, setIgnoredLines] = useState<IgnoredLine[]>([]);
 
   function downloadSample() {
     const blob = new Blob([buildSampleCsv()], { type: "text/csv;charset=utf-8" });
@@ -118,21 +125,25 @@ export function BankImport({ onImportSuccess }: Props) {
           (r) => r[descriptionField] && r[amountField]
         );
 
-        const parsed: ParsedRow[] = allRows
-          .map((r) => ({
-            description: cleanImportDescription(String(r[descriptionField])),
-            amount: parseMoney(String(r[amountField])),
-            date: parseImportDate(dateField ? String(r[dateField] ?? "") : undefined),
-            category: categoryField ? String(r[categoryField] ?? "").trim() : "",
-            paidBy: paidByField ? String(r[paidByField] ?? "").trim() : "",
-            paid: paidStatusField ? parsePaidStatus(String(r[paidStatusField] ?? "")) : undefined,
-          }))
-          .filter((r) => r.amount > 0 && !isNaN(r.amount)); // remove créditos e valores inválidos
+        const allParsed: ParsedRow[] = allRows.map((r) => ({
+          description: cleanImportDescription(String(r[descriptionField])),
+          amount: parseMoney(String(r[amountField])),
+          date: parseImportDate(dateField ? String(r[dateField] ?? "") : undefined),
+          category: categoryField ? String(r[categoryField] ?? "").trim() : "",
+          paidBy: paidByField ? String(r[paidByField] ?? "").trim() : "",
+          paid: paidStatusField ? parsePaidStatus(String(r[paidStatusField] ?? "")) : undefined,
+        }));
 
-        const skipped = allRows.length - parsed.length;
-        if (skipped > 0) {
-          console.warn(`${skipped} linha(s) ignorada(s): créditos, estornos ou valores inválidos.`);
-        }
+        const parsed = allParsed.filter((r) => r.amount > 0 && !isNaN(r.amount));
+        setIgnoredLines(
+          allParsed
+            .filter((r) => !(r.amount > 0))
+            .map((r) => ({
+              description: r.description,
+              amount: isNaN(r.amount) ? 0 : r.amount,
+              reason: r.amount < 0 ? "credito" : "invalido",
+            }))
+        );
 
         const token = localStorage.getItem("token");
 
@@ -157,24 +168,19 @@ export function BankImport({ onImportSuccess }: Props) {
           }
         }
 
-        // Checagem de duplicatas
-        const dates = parsed.map((p) => new Date(p.date).getTime());
-        const from = new Date(Math.min(...dates)).toISOString();
-        const to = new Date(Math.max(...dates)).toISOString();
-
-        const dupRes = await fetch(
-          `${import.meta.env.VITE_API_URL}/expenses/check-duplicates?from=${from}&to=${to}`,
-          { headers: { Authorization: `Bearer ${token}` } }
-        );
-        const existing: { description: string; amount: number; date: string }[] = await dupRes.json();
-
-        const withSuggestions = parsed.map((p) => {
-          const isDuplicate = existing.some(
-            (e) =>
-              cleanImportDescription(e.description).toLowerCase() === p.description.toLowerCase() &&
-              Math.abs(e.amount - p.amount) < 0.01 &&
-              new Date(e.date).toDateString() === new Date(p.date).toDateString()
+        const dates = parsed.map((p) => p.date).sort();
+        let existing: ExistingExpense[] = [];
+        if (dates.length > 0) {
+          const dupRes = await fetch(
+            `${import.meta.env.VITE_API_URL}/expenses/check-duplicates?from=${dates[0]}&to=${dates[dates.length - 1]}`,
+            { headers: { Authorization: `Bearer ${token}` } }
           );
+          if (dupRes.ok) existing = await dupRes.json();
+        }
+        const duplicateFlags = markDuplicates(parsed, existing, cleanImportDescription);
+
+        const withSuggestions = parsed.map((p, index) => {
+          const isDuplicate = duplicateFlags[index];
           // Categoria que veio no arquivo vale mais que qualquer sugestão.
           const { category, suggestion } = p.category
             ? { category: p.category, suggestion: undefined }
@@ -220,6 +226,7 @@ export function BankImport({ onImportSuccess }: Props) {
   function clearFile() {
     setFileName(null);
     setRows([]);
+    setIgnoredLines([]);
   }
 
   function updateDescription(index: number, description: string) {
@@ -282,6 +289,7 @@ export function BankImport({ onImportSuccess }: Props) {
     }
 
     setRows([]);
+    setIgnoredLines([]);
     setFileName(null);
     onImportSuccess();
     alert("Importação concluída!");
@@ -385,7 +393,12 @@ export function BankImport({ onImportSuccess }: Props) {
                       aria-label="Descrição"
                     />
                     {row.possibleDuplicate && (
-                      <span className="bank-import__duplicate-tag">possível duplicata</span>
+                      <span
+                        className="bank-import__duplicate-tag"
+                        title="Já existe no app um gasto com a mesma descrição, valor e data. Ele veio desmarcado; marque a caixa se for uma compra nova."
+                      >
+                        possível duplicata
+                      </span>
                     )}
                   </td>
                   <td className="bank-import__amount">{formatBRL(row.amount)}</td>
@@ -444,6 +457,7 @@ export function BankImport({ onImportSuccess }: Props) {
               ))}
             </tbody>
           </table>
+          <ImportCheck rows={rows} ignored={ignoredLines} />
           <div className="bank-import__footer">
             <span>{rows.filter((r) => r.include ?? true).length} de {rows.length} despesas selecionadas</span>
             <button className="bank-import__confirm" onClick={confirmImport}>
@@ -451,6 +465,53 @@ export function BankImport({ onImportSuccess }: Props) {
             </button>
           </div>
         </div>
+      )}
+    </div>
+  );
+}
+
+function ImportCheck({ rows, ignored }: { rows: ParsedRow[]; ignored: IgnoredLine[] }) {
+  const s = summarizeImport(rows, ignored);
+  const credits = ignored.filter((i) => i.reason === "credito");
+
+  return (
+    <div className="bank-import__check">
+      <strong>Conferência com o extrato</strong>
+      <dl>
+        <dt>Gastos no arquivo</dt>
+        <dd>{s.expenses.count} · {formatBRL(s.expenses.total)}</dd>
+        {s.credits.count > 0 && (
+          <>
+            <dt>Créditos e estornos (não viram gasto)</dt>
+            <dd>{s.credits.count} · {formatBRL(s.credits.total)}</dd>
+            <dt>Gastos menos créditos</dt>
+            <dd>{formatBRL(s.net)}</dd>
+          </>
+        )}
+        {s.duplicates.count > 0 && (
+          <>
+            <dt>Possíveis duplicatas (vêm desmarcadas)</dt>
+            <dd>{s.duplicates.count} · {formatBRL(s.duplicates.total)}</dd>
+          </>
+        )}
+        {s.invalid > 0 && (
+          <>
+            <dt>Linhas sem valor válido</dt>
+            <dd>{s.invalid}</dd>
+          </>
+        )}
+        <dt>Vai ser importado</dt>
+        <dd className="bank-import__check-total">{s.selected.count} · {formatBRL(s.selected.total)}</dd>
+      </dl>
+      {credits.length > 0 && (
+        <details>
+          <summary>Ver créditos e estornos ignorados</summary>
+          <ul>
+            {credits.map((c, i) => (
+              <li key={i}>{c.description}: {formatBRL(c.amount)}</li>
+            ))}
+          </ul>
+        </details>
       )}
     </div>
   );

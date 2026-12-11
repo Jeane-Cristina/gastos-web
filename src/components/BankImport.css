@@ -300,3 +300,36 @@
   font-size: 0.65rem;
   color: var(--accent);
 }
+
+.bank-import__check {
+  padding: var(--space-sm) var(--space-md);
+  border-top: 1px solid var(--line);
+  font-size: 0.8rem;
+}
+
+.bank-import__check dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  column-gap: var(--space-lg);
+  row-gap: 2px;
+  margin: var(--space-xs) 0;
+}
+
+.bank-import__check dt {
+  color: var(--ink-soft);
+}
+
+.bank-import__check dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.bank-import__check-total {
+  font-weight: 700;
+}
+
+.bank-import__check details ul {
+  margin: var(--space-xs) 0 0;
+  padding-left: var(--space-md);
+}
