@@ -19,6 +19,7 @@ import { useAllPayers } from "./hooks/useAllPayers";
 import { Sidebar, type View } from "./components/Sidebar";
 import { GoalReport } from "./components/GoalReport";
 import { BankImport } from "./components/BankImport";
+import { UncategorizedReview } from "./components/UncategorizedReview";
 import { PurchaseGoals } from "./components/PurchaseGoals";
 import { GoalHistory } from "./components/GoalHistory";
 import { Investments } from "./components/Investments";
@@ -232,6 +233,7 @@ function App() {
             {activeView === "importar" && (
               <div className="app__sections">
                 <BankImport onImportSuccess={reload} />
+                <UncategorizedReview onApplied={reload} />
               </div>
             )}
             {activeView === "metas" && (
