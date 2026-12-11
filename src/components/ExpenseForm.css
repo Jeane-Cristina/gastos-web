@@ -62,3 +62,35 @@
 .expense-form__row {
   flex-wrap: wrap;
 }
+
+.expense-form__category {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.expense-form__hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.75rem;
+  color: var(--accent);
+}
+
+.expense-form__suggestion {
+  align-self: flex-start;
+  padding: 2px 6px;
+  border: 1px dashed var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: 0.75rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.expense-form__suggestion small {
+  color: var(--ink-soft);
+}

@@ -28,6 +28,7 @@ import { Pagination } from "./components/Pagination";
 import { CategoryBudgets } from "./components/CategoryBudgets";
 import { ChatBox } from "./components/ChatBox";
 import { JointAccounts } from "./components/JointAccounts";
+import { suggestCategory, sendSuggestionFeedback } from "./services/categorySuggestionApi";
 import { GoalScore } from "./components/GoalScore";
 import { GoalsSubNav, type GoalsSubView } from "./components/GoalsSubNav";
 import { OnboardingBanner } from "./components/OnboardingBanner";
@@ -205,7 +206,12 @@ function App() {
               <MonthOverview summary={summary} refreshKey={totalCount} />
               <details className="app__add-details">
                 <summary>Novo lançamento completo (pago por, status)</summary>
-                <ExpenseForm onAdd={handleSubmit} categories={availableCategories} />
+                <ExpenseForm
+                  onAdd={handleSubmit}
+                  categories={availableCategories}
+                  suggestCategory={suggestCategory}
+                  onSuggestionFeedback={sendSuggestionFeedback}
+                />
               </details>
               <ExpenseFiltersBar filters={filters} onChange={setFilters} availableCategories={availableCategories} availablePayers={availablePayers} />
               {loading && <p className="app__state">Carregando...</p>}
